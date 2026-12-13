@@ -38,6 +38,8 @@ partial_status_rate = 0
 auth_error_rate = 0
 auth_error_type = "invalid_login"
 reject_tokens = False
+# Reject writes that disable the buzzer (t_beep: 0), like devices without buzzer control.
+reject_beep = False
 # Open push WebSockets, and seconds after which the server drops each one (0: never).
 push_sockets: set[web.WebSocketResponse] = set()
 push_close_after = 0
@@ -192,6 +194,9 @@ async def property_set(request):
     if unknowns:
         print(f"Rejected for {appliance['deviceId']}: {properties} (unknown {unknowns})", flush=True)
         return _gateway_error(400, f"Unknown properties {unknowns}")
+    if reject_beep and str(properties.get("t_beep")) == "0":
+        print(f"Rejected for {appliance['deviceId']}: {properties} (t_beep)", flush=True)
+        return _gateway_error(400, "Unsupported property t_beep")
     print(f"Set for {appliance['deviceId']}: {properties}", flush=True)
     for key in properties:
         if key in appliance["statusList"]:
@@ -578,6 +583,7 @@ if __name__ == '__main__':
     parser.add_argument('-a', '--auth_error_rate', type=int, default=0, help='Auth error rate in %% for login')
     parser.add_argument('--auth_error_type', choices=list(LOGIN_ERRORS.keys()), default='invalid_login', help='Type of auth error to simulate')
     parser.add_argument('--reject_tokens', action='store_true', help='Reject access tokens when getting appliances, forcing a re-login')
+    parser.add_argument('--reject_beep', action='store_true', help='Reject writes with t_beep 0, as devices without buzzer control do')
     parser.add_argument('--push_close_after', type=int, default=0, help='Drop each push WebSocket after this many seconds')
     parser.add_argument('--push_offline_every', type=int, default=0, help='Push a random device offline, then online again, every this many seconds')
     parser.add_argument('-f', '--failure_rate', type=int, default=0, help='Failure rate in %% for get appliances')
@@ -589,6 +595,7 @@ if __name__ == '__main__':
     auth_error_rate = args.auth_error_rate
     auth_error_type = args.auth_error_type
     reject_tokens = args.reject_tokens
+    reject_beep = args.reject_beep
     push_close_after = args.push_close_after
     push_offline_every = args.push_offline_every
     failure_rate = args.failure_rate
