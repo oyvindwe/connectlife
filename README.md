@@ -34,7 +34,7 @@ file with all returned fields for each appliance that is registered with the acc
 > mapping, not ground truth — cross-check controls against the device or the ConnectLife app.
 
 Pass `--query` to dump something else. Each query writes one file per appliance, except
-`property-list`. The per-device queries redact the puid, wifi_id and device_id that the responses
+`property-list`, and `function-list` with a type and feature code. The per-device queries redact the puid, wifi_id and device_id that the responses
 echo, but the responses are undocumented and may contain other identifiers, so review each file
 before sharing.
 
@@ -79,6 +79,16 @@ python -m connectlife.dump --username <username> \
 ```
 Writes `<type>-<feature>-property-list.json` with the property list for a device type and feature
 code (any code, not just ones on your account).
+
+### Function list
+
+```bash
+python -m connectlife.dump --username <username> --query function-list
+```
+Writes `<type>-<feature>-function-list.json` with the names the cloud has for property values, such as
+program names: `function_list` for the device type and feature code (used for ASKO washers and
+dryers) and `device_function_list` for the device (used for Hisense washers and dryers). Add
+`--device-type-code` and `--device-feature-code` to fetch only the first, for any code.
 
 ### Hourly power
 

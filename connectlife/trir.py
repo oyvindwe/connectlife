@@ -146,6 +146,8 @@ class TrirConnectLifeApi(ConnectLifeApi):
         self.gateway_property_list_url = f"{base}/clife-svc/get_property_list"
         self.gateway_system_data_url = f"{base}/clife-svc/pu/query_system_data"
         self.gateway_self_check_url = f"{base}/basic/self_check/info"
+        self.gateway_function_list_url = f"{base}/dms/getDeviceFunctionList"
+        self.gateway_device_function_list_url = f"{base}/washservice/pu/dryerWash/getDeviceFunctionList"
         self.gateway_hour_power_url = f"{base}/clife-svc/pu/get_hour_power"
 
     # -- Auth: initial login -------------------------------------------------

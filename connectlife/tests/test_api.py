@@ -21,6 +21,8 @@ from connectlife.api import (
     GATEWAY_ENERGY_URL,
     GATEWAY_INVALID_ACCESS_TOKEN,
     GATEWAY_PROPERTY_LIST_URL,
+    GATEWAY_FUNCTION_LIST_URL,
+    GATEWAY_DEVICE_FUNCTION_LIST_URL,
     GATEWAY_HOUR_POWER_URL,
     GATEWAY_RANDSTR_CHECK_FAILED,
     GATEWAY_SELF_CHECK_URL,
@@ -742,6 +744,59 @@ class TestCapabilityProbes(unittest.IsolatedAsyncioTestCase):
             result = await api.get_property_list("009", "104")
         self.assertEqual(result["properties"], ["t_temp", "t_up_down"])
         self.assertFalse(requests)
+
+    async def test_get_function_list_is_a_get_request(self) -> None:
+        api = _cached_api()
+        requests: list[tuple[str, str, FakeResponse]] = [
+            (
+                "GET",
+                GATEWAY_FUNCTION_LIST_URL,
+                FakeResponse(200, {"response": {
+                    "resultCode": 0,
+                    "functionList": [{"functionKey": "Selected_program_id"}],
+                }}),
+            ),
+        ]
+        with patch.object(api_module.aiohttp, "ClientSession", new=FakeClientSessionFactory(requests)):
+            result = await api.get_function_list("027", "washing-machine-wm86-style")
+        self.assertEqual(result["functionList"], [{"functionKey": "Selected_program_id"}])
+        self.assertFalse(requests)
+
+    async def test_function_list_payloads(self) -> None:
+        api = _cached_api()
+        request = AsyncMock(return_value={"resultCode": 0})
+        with patch.object(api, "_request_gateway_json", request):
+            await api.get_function_list("027", "washing-machine-wm86-style")
+            await api.get_device_function_list("puid-1", "device-1", "wifi-1")
+
+        calls = [(c.args[0], c.kwargs["payload"], c.kwargs.get("method", "POST")) for c in request.await_args_list]
+        self.assertEqual(calls, [
+            (
+                GATEWAY_FUNCTION_LIST_URL,
+                {"deviceTypeCode": "027", "featureCode": "washing-machine-wm86-style"},
+                "GET",
+            ),
+            (
+                GATEWAY_DEVICE_FUNCTION_LIST_URL,
+                {"deviceId": "device-1", "puid": "puid-1", "wifiId": "wifi-1"},
+                "POST",
+            ),
+        ])
+
+    async def test_function_list_language_overrides_default(self) -> None:
+        api = _cached_api()
+        requests: list[tuple[str, str, FakeResponse]] = [
+            ("GET", GATEWAY_FUNCTION_LIST_URL, FakeResponse(200, {"response": {"resultCode": 0}})),
+        ]
+        factory = FakeClientSessionFactory(requests)
+        with patch.object(api_module.aiohttp, "ClientSession", new=factory):
+            await api.get_function_list("015", "dishwasher-60.2", language_id="1")
+        self.assertFalse(requests)
+        request = AsyncMock(return_value={"resultCode": 0})
+        with patch.object(api, "_request_gateway_json", request):
+            await api.get_device_function_list("puid-1", "device-1", "wifi-1", language_id="7")
+        self.assertEqual(request.await_args.kwargs["payload"]["languageId"], "7")
+        self.assertEqual(api._gateway_request_data({"languageId": "3"})["languageId"], "3")
 
     async def test_device_probes_post_puid_to_their_endpoints(self) -> None:
         api = _cached_api()
