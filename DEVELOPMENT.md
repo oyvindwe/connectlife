@@ -64,7 +64,7 @@ Push updates (`connectlife.push`) are served too: a second after each property u
 device's full status to every open push WebSocket. Use `--push_close_after` to test reconnecting, and `--push_offline_every` to test devices going offline and
 online.
 
-Energy statistics, static data, system data, self-check, hourly power and the property list return
+Energy statistics, static data, system data, self-check, hourly power, the property list and the function lists return
 canned responses for every appliance, not data from the dumps.
 
 To use the test server, provide its URL to the client:

@@ -46,6 +46,12 @@ async def main(
     if query == "self-check":
         await dump_per_device(api, "self_check", api.get_self_check, "self-check")
         return
+    if query == "function-list":
+        if device_type_code and device_feature_code:
+            await dump_function_list(api, device_type_code, device_feature_code)
+        else:
+            await dump_function_lists(api)
+        return
     if query == "property-list":
         if not device_type_code or not device_feature_code:
             raise SystemExit(
@@ -148,6 +154,47 @@ async def dump_property_list(
     print(f"Wrote {filename}")
 
 
+async def dump_function_list(
+    api: ConnectLifeApi, device_type_code: str, device_feature_code: str
+):
+    """Fetch and write the function list for a single type/feature code."""
+    result = await _probe(api.get_function_list, device_type_code, device_feature_code)
+    filename = f"{device_type_code}-{device_feature_code}-function-list.json"
+    with open(filename, "w") as f:
+        json.dump(result, f, indent=2, ensure_ascii=False)
+    print(f"Wrote {filename}")
+
+
+async def dump_function_lists(api: ConnectLifeApi):
+    """Write one file per device with both function lists: by type/feature code and per device."""
+    seen: dict[str, int] = {}
+    for appliance in await api.get_appliances():
+        base = f"{appliance.device_type_code}-{appliance.device_feature_code}"
+        seen[base] = seen.get(base, 0) + 1
+        name = base if seen[base] == 1 else f"{base}_{seen[base]}"
+        secrets = {s for s in (appliance.puid, appliance.device_id, appliance.wifi_id) if s}
+        result = {
+            "deviceTypeCode": appliance.device_type_code,
+            "deviceFeatureCode": appliance.device_feature_code,
+            "function_list": await _probe(
+                api.get_function_list, appliance.device_type_code, appliance.device_feature_code
+            ),
+            "device_function_list": _redact(
+                await _probe(
+                    api.get_device_function_list,
+                    appliance.puid,
+                    appliance.device_id,
+                    appliance.wifi_id,
+                ),
+                secrets,
+            ),
+        }
+        filename = f"{name}-function-list.json"
+        with open(filename, "w") as f:
+            json.dump(result, f, indent=2, ensure_ascii=False)
+        print(f"Wrote {filename} (known identifiers redacted; review before sharing)")
+
+
 def _redact(value, secrets):
     """Recursively replace any string equal to a known identifier with a marker.
 
@@ -238,6 +285,8 @@ if __name__ == "__main__":
             "system": "The per-device query_system_data response (e.g. programs and their options)",
             "self-check": "The per-device self-check (faults the device can report, and current ones)",
             "property-list": "The property list for --device-type-code/--device-feature-code",
+            "function-list": "Names of property values such as programs: per device, or for"
+            " --device-type-code/--device-feature-code",
         },
         default="appliances",
         help="What to dump (default: appliances)",
@@ -254,11 +303,11 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         "--device-type-code",
-        help="Device type code (required for --query property-list)",
+        help="Device type code (required for --query property-list, optional for function-list)",
     )
     parser.add_argument(
         "--device-feature-code",
-        help="Device feature code (required for --query property-list)",
+        help="Device feature code (required for --query property-list, optional for function-list)",
     )
     parser.add_argument(
         "-t",

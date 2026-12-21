@@ -415,6 +415,16 @@ async def hour_power(request):
 async def get_property_list(request):  # noqa: ARG001
     return _gateway_ok({"properties": []})
 
+async def get_function_list(request):  # noqa: ARG001
+    return _gateway_ok({"functionList": []})
+
+async def get_device_function_list(request):
+    req = await request.json()
+    puid = req.get("puid")
+    if puid not in appliances:
+        return _gateway_error(404, f"Unknown puid {puid}")
+    return _gateway_ok({"functionList": []})
+
 # -- TRIR (Russia/CIS) backend ---------------------------------------------
 
 # Canned tokens returned by the TRIR login/refresh endpoints. The *ExpiredTime
@@ -560,6 +570,8 @@ def create_app():
     app.add_routes([web.post('/clife-svc/pu/query_static_data', juapi(query_static_data))])
     app.add_routes([web.get('/clife-svc/get_property_list', juapi(get_property_list))])
     app.add_routes([web.post('/clife-svc/pu/query_system_data', juapi(query_system_data))])
+    app.add_routes([web.get('/dms/getDeviceFunctionList', juapi(get_function_list))])
+    app.add_routes([web.post('/washservice/pu/dryerWash/getDeviceFunctionList', juapi(get_device_function_list))])
     app.add_routes([web.post('/basic/self_check/info', juapi(self_check))])
     app.add_routes([web.post('/clife-svc/pu/get_hour_power', juapi(hour_power))])
     app.add_routes([web.post('/msg/registerPhoneDevice', push_register)])

@@ -47,12 +47,15 @@ GATEWAY_STATIC_DATA_URL = f"{GATEWAY_BASE_URL}/clife-svc/pu/query_static_data"
 GATEWAY_PROPERTY_LIST_URL = f"{GATEWAY_BASE_URL}/clife-svc/get_property_list"
 GATEWAY_SYSTEM_DATA_URL = f"{GATEWAY_BASE_URL}/clife-svc/pu/query_system_data"
 GATEWAY_SELF_CHECK_URL = f"{GATEWAY_BASE_URL}/basic/self_check/info"
+# Program (function) names: per type/feature code, and per device for Hisense washers and dryers.
+GATEWAY_FUNCTION_LIST_URL = f"{GATEWAY_BASE_URL}/dms/getDeviceFunctionList"
+GATEWAY_DEVICE_FUNCTION_LIST_URL = f"{GATEWAY_BASE_URL}/washservice/pu/dryerWash/getDeviceFunctionList"
 GATEWAY_HOUR_POWER_URL = f"{GATEWAY_BASE_URL}/clife-svc/pu/get_hour_power"
 GATEWAY_PUSH_REGISTER_URL = f"{GATEWAY_BASE_URL}/msg/registerPhoneDevice"
 GATEWAY_PUSH_CHANNELS_URL = f"{GATEWAY_BASE_URL}/msg/get_msg_and_channels"
 GATEWAY_APP_ID = "47110565134383"
 GATEWAY_APP_SECRET = "yOzhz6junYno-nmULM3Wr7PU_dpSZN22ZdluvVWZ4uW5ZwwG8fIGCHTbrhcnU-iv"
-GATEWAY_LANGUAGE_ID = "12"
+GATEWAY_LANGUAGE_ID = "1"  # English (12 is Polish); see get_function_list
 GATEWAY_TIMEZONE = "1.0"
 GATEWAY_VERSION = "5.0"
 GATEWAY_SIGN_SUFFIX = "D9519A4B756946F081B7BB5B5E8D1197"
@@ -116,6 +119,11 @@ def _as_int(value: Any) -> int | None:
     """Coerce a gateway integer (sometimes a string, e.g. "5") to int."""
     number = _as_float(value)
     return None if number is None else int(number)
+
+
+def _with_language(payload: dict[str, Any], language_id: str | None) -> dict[str, Any]:
+    """Add ``languageId`` to a gateway payload, overriding the default, if given."""
+    return payload if language_id is None else {**payload, "languageId": language_id}
 
 
 def _as_date(value: dt.date | None) -> dt.date:
@@ -246,6 +254,8 @@ class ConnectLifeApi:
     gateway_property_list_url = GATEWAY_PROPERTY_LIST_URL
     gateway_system_data_url = GATEWAY_SYSTEM_DATA_URL
     gateway_self_check_url = GATEWAY_SELF_CHECK_URL
+    gateway_function_list_url = GATEWAY_FUNCTION_LIST_URL
+    gateway_device_function_list_url = GATEWAY_DEVICE_FUNCTION_LIST_URL
     gateway_hour_power_url = GATEWAY_HOUR_POWER_URL
     gateway_push_register_url = GATEWAY_PUSH_REGISTER_URL
     gateway_push_channels_url = GATEWAY_PUSH_CHANNELS_URL
@@ -279,6 +289,10 @@ class ConnectLifeApi:
             self.gateway_property_list_url = f"{test_server}/clife-svc/get_property_list"
             self.gateway_system_data_url = f"{test_server}/clife-svc/pu/query_system_data"
             self.gateway_self_check_url = f"{test_server}/basic/self_check/info"
+            self.gateway_function_list_url = f"{test_server}/dms/getDeviceFunctionList"
+            self.gateway_device_function_list_url = (
+                f"{test_server}/washservice/pu/dryerWash/getDeviceFunctionList"
+            )
             self.gateway_hour_power_url = f"{test_server}/clife-svc/pu/get_hour_power"
             self.gateway_push_register_url = f"{test_server}/msg/registerPhoneDevice"
             self.gateway_push_channels_url = f"{test_server}/msg/get_msg_and_channels"
@@ -480,6 +494,51 @@ class ConnectLifeApi:
             retry_on_reauth=True,
             retry_on_randstr=True,
             method="GET",
+        )
+
+    async def get_function_list(
+        self, device_type_code: str, device_feature_code: str, language_id: str | None = None
+    ) -> dict[str, Any]:
+        """Fetch the function list for a type/feature code (``/dms/getDeviceFunctionList``).
+
+        ``functionList`` names the values of some properties, e.g. for
+        ``Selected_program_id`` each program name id (``functionValue``) with its
+        name (``functionValueName``). Used for ASKO washers and dryers (027, 032).
+        Keyed by type/feature code like :meth:`get_property_list`. The names are in
+        the language of ``language_id`` (the gateway's ``languageId``; default
+        ``GATEWAY_LANGUAGE_ID``). Returns the raw ``response`` object; schema is
+        gateway-defined.
+        """
+        await self._fetch_access_token()
+        return await self._request_gateway_json(
+            self.gateway_function_list_url,
+            payload=_with_language(
+                {"deviceTypeCode": device_type_code, "featureCode": device_feature_code},
+                language_id,
+            ),
+            retry_on_reauth=True,
+            retry_on_randstr=True,
+            method="GET",
+        )
+
+    async def get_device_function_list(
+        self, puid: str, device_id: str, wifi_id: str, language_id: str | None = None
+    ) -> dict[str, Any]:
+        """Fetch a device's function list (``/washservice/pu/dryerWash/getDeviceFunctionList``).
+
+        Like :meth:`get_function_list`, but per device; used for Hisense washers and
+        dryers (025, 030), e.g. naming the values of ``Selected_program_ID``.
+        ``language_id`` as for :meth:`get_function_list`. Returns the raw
+        ``response`` object; schema is gateway-defined.
+        """
+        await self._fetch_access_token()
+        return await self._request_gateway_json(
+            self.gateway_device_function_list_url,
+            payload=_with_language(
+                {"deviceId": device_id, "puid": puid, "wifiId": wifi_id}, language_id
+            ),
+            retry_on_reauth=True,
+            retry_on_randstr=True,
         )
 
     async def _fetch_energy(
